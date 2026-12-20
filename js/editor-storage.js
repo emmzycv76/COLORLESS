@@ -93,14 +93,20 @@
 
     async function saveNow(){
       if(restoring || !image.src) return false;
+      if(window.colorlessSaveStatus)window.colorlessSaveStatus.saving();
       try{
         const existing=await getProject();
         if(!existing) return false;
         const state=capture();
         await COLORLESSStorage.saveProject({...existing,...state,id:projectId,updatedAt:Date.now()});
         try{localStorage.setItem('colorlessImage',state.src)}catch(e){}
+        if(window.colorlessSaveStatus)window.colorlessSaveStatus.saved();
         return true;
-      }catch(e){console.warn('COLORLESS autosave failed',e);return false}
+      }catch(e){
+        console.warn('COLORLESS autosave failed',e);
+        if(window.colorlessSaveStatus)window.colorlessSaveStatus.failed();
+        return false
+      }
     }
 
     function scheduleSave(delay=350){
