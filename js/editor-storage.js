@@ -97,8 +97,8 @@
         grid:clone(grid),
         crop:clone(crop),
         activePanel,
-        historyPacked:packHistory(history.slice(-15)),
-        futurePacked:packHistory(future.slice(-15)),
+        historyPacked:packHistory(history.slice(-20)),
+        futurePacked:packHistory(future.slice(-20)),
         historyImages:historyImagePool,
         palette,savedColors
       };
@@ -109,7 +109,7 @@
       if(window.colorlessSaveStatus)window.colorlessSaveStatus.saving();
       try{
         const existing=await getProject();
-        if(!existing) return false;
+        if(!existing) throw new Error('This saved project could not be found');
         const state=capture();
         await COLORLESSStorage.saveProject({...existing,...state,id:projectId,updatedAt:Date.now()});
         try{localStorage.setItem('colorlessImage',state.src)}catch(e){}
@@ -150,11 +150,11 @@
         if(p.grid) grid={...grid,...p.grid};
         if(p.crop) crop={...crop,...p.crop,drag:null};
         if(Array.isArray(p.historyPacked)&&p.historyPacked.length){
-          history=unpackHistory(p.historyPacked,p.historyImages||[]).slice(-40);
-          future=unpackHistory(p.futurePacked||[],p.historyImages||[]).slice(-40);
+          history=unpackHistory(p.historyPacked,p.historyImages||[]).slice(-20);
+          future=unpackHistory(p.futurePacked||[],p.historyImages||[]).slice(-20);
         }else{
-          if(Array.isArray(p.history)&&p.history.length) history=p.history.slice(-40);
-          if(Array.isArray(p.future)) future=p.future.slice(-40);
+          if(Array.isArray(p.history)&&p.history.length) history=p.history.slice(-20);
+          if(Array.isArray(p.future)) future=p.future.slice(-20);
         }
         if(Array.isArray(p.palette))try{localStorage.setItem('colorlessPalette',JSON.stringify(p.palette))}catch(e){}
         if(Array.isArray(p.savedColors)){
@@ -198,7 +198,7 @@
         JSON.stringify(previous.crop)!==JSON.stringify(next.crop);
       if(changed){
         history.push(next);
-        if(history.length>40)history.shift();
+        if(history.length>20)history.shift();
         future=[];
         updateHistoryButtons();
       }
@@ -213,6 +213,7 @@
     undoBtn.onclick=()=>{
       if(history.length>1){
         future.push(history.pop());
+        if(future.length>20)future.shift();
         restore(history[history.length-1]);
         updateHistoryButtons();
         scheduleSave(0);
@@ -256,7 +257,12 @@
       e.preventDefault();e.stopImmediatePropagation();
       clearTimeout(saveTimer);
       target.disabled=true;
-      await saveNow();
+      const saved=await saveNow();
+      if(!saved){
+        target.disabled=false;
+        alert('COLORLESS could not save your latest changes. Please try again before leaving this project.');
+        return;
+      }
       location.assign('index.html');
     },true);
 
