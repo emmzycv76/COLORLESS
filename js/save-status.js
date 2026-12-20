@@ -14,7 +14,14 @@
       clearTimeout(timer);
       el.textContent = '✓ Saved';
       el.className = 'save-status saved';
-      timer = setTimeout(() => { el.style.opacity = '.55'; }, 1200);
+      el.style.opacity = '1';
+      timer = setTimeout(() => { el.style.opacity = '.55'; }, 1600);
+    },
+    failed() {
+      clearTimeout(timer);
+      el.textContent = 'Save failed';
+      el.className = 'save-status failed';
+      el.style.opacity = '1';
     }
   };
 
