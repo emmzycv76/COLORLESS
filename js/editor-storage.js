@@ -52,6 +52,7 @@
       const applySaved=()=>{
         crop={...crop,...saved,active:true,drag:null};
         if(typeof renderCrop==='function')renderCrop();
+        scheduleSave(0);
       };
       if(cropImg && !cropImg.complete)cropImg.addEventListener('load',applySaved,{once:true});
       else setTimeout(applySaved,80);
