@@ -23,14 +23,21 @@
 
   function request(mode, action){
     return openDB().then(db=>new Promise((resolve,reject)=>{
-      const tx = db.transaction(STORE,mode);
-      const store = tx.objectStore(STORE);
-      let req;
-      try{ req = action(store); }catch(e){ reject(e); db.close(); return; }
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error || new Error('Storage request failed'));
-      tx.oncomplete = () => db.close();
-      tx.onerror = () => reject(tx.error || new Error('Storage transaction failed'));
+      let tx,req,result;
+      const close=()=>{try{db.close()}catch(e){}};
+      try{
+        tx=db.transaction(STORE,mode);
+        req=action(tx.objectStore(STORE));
+      }catch(e){close();reject(e);return}
+      req.onsuccess=()=>{result=req.result};
+      req.onerror=()=>{
+        const error=req.error||new Error('Storage request failed');
+        try{tx.abort()}catch(e){}
+        reject(error);
+      };
+      tx.oncomplete=()=>{close();resolve(result)};
+      tx.onerror=()=>{close();reject(tx.error||new Error('Storage transaction failed'))};
+      tx.onabort=()=>{close();reject(tx.error||new Error('Storage transaction was aborted'))};
     }));
   }
 
