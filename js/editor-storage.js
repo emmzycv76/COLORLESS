@@ -178,20 +178,70 @@
       finally{restoring=false}
     }
 
-    // Persist a checkpoint after the existing editor has completed each operation.
+    // History is a timeline: the last history item is the current state.
+    // Existing tools call push() before mutating; commitSnapshot() records the result.
+    let commitTimer=null;
     const basePush=push;
-    push=function(){basePush();scheduleSave(500)};
-    ['click','input','change','pointerup','touchend'].forEach(type=>{
-      document.addEventListener(type,e=>{
-        if(e.target.closest && e.target.closest(
-          '#undoBtn,#redoBtn,[data-tool="reset"],#cols,#rows,#gridOpacity,#gridColor,'+
-          '#numberGrid,#thirdsGrid,#goldenGrid,#hideGrid,#normalView,#grayView,#valueView,'+
-          '#applySimplify,[data-tool],[data-ratio],#centerCrop,#applyCrop,#cancelCrop,#saveColorBtn,#savePaletteBtn'
-        )) scheduleSave(450);
-      },true);
+    push=function(){
+      if(!history.length)basePush();
+      else future=[];
+      if(typeof updateHistoryButtons==='function')updateHistoryButtons();
+    };
+
+    function commitSnapshot(){
+      if(restoring)return;
+      const next=snapshot();
+      const previous=history[history.length-1];
+      const changed=!previous || previous.src!==next.src ||
+        previous.filter!==next.filter ||
+        JSON.stringify(previous.grid)!==JSON.stringify(next.grid) ||
+        JSON.stringify(previous.crop)!==JSON.stringify(next.crop);
+      if(changed){
+        history.push(next);
+        if(history.length>40)history.shift();
+        future=[];
+        updateHistoryButtons();
+      }
+      scheduleSave(120);
+    }
+    function scheduleCommit(delay=250){
+      clearTimeout(commitTimer);
+      commitTimer=setTimeout(commitSnapshot,delay);
+    }
+
+    // Replace the old redo logic: redo must replay the state after the edit.
+    undoBtn.onclick=()=>{
+      if(history.length>1){
+        future.push(history.pop());
+        restore(history[history.length-1]);
+        updateHistoryButtons();
+        scheduleSave(0);
+      }
+    };
+    redoBtn.onclick=()=>{
+      if(future.length){
+        const next=future.pop();
+        history.push(next);
+        restore(next);
+        updateHistoryButtons();
+        scheduleSave(0);
+      }
+    };
+
+    const watched='#undoBtn,#redoBtn,[data-tool],#cols,#rows,#gridOpacity,#gridColor,'+
+      '#numberGrid,#thirdsGrid,#goldenGrid,#hideGrid,#normalView,#grayView,#valueView,'+
+      '#applySimplify,[data-ratio],#centerCrop,#applyCrop,#cancelCrop,#saveColorBtn,#savePaletteBtn';
+    document.addEventListener('click',e=>{
+      if(e.target.closest&&e.target.closest(watched))scheduleCommit(0);
     });
-    document.addEventListener('pointerup',()=>{if(crop.active)scheduleSave(250)},true);
-    image.addEventListener('load',()=>scheduleSave(500));
+    document.addEventListener('input',e=>{
+      if(e.target.closest&&e.target.closest(watched))scheduleCommit(300);
+    });
+    document.addEventListener('change',e=>{
+      if(e.target.closest&&e.target.closest(watched))scheduleCommit(0);
+    });
+    document.addEventListener('pointerup',()=>{if(crop.active)scheduleCommit(0)});
+    image.addEventListener('load',()=>scheduleCommit(0));
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveNow()});
     window.addEventListener('pagehide',()=>{saveNow()});
 
