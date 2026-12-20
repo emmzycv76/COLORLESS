@@ -164,18 +164,14 @@
         if(typeof syncGrid==='function')syncGrid();
         if(typeof drawGrid==='function')drawGrid();
         if(typeof updateHistoryButtons==='function')updateHistoryButtons();
-        if(p.activePanel && typeof showPanel==='function'){
-          showPanel(p.activePanel);
-          // Crop setup is asynchronous; restore its saved selection after its image loads.
-          if(p.activePanel==='crop'){
-            const saved=clone(p.crop||crop);
-            const applySaved=()=>{
-              crop={...crop,...saved,active:true,drag:null};
-              if(typeof renderCrop==='function')renderCrop();
-            };
-            if(cropImg && !cropImg.complete) cropImg.addEventListener('load',applySaved,{once:true});
-            else setTimeout(applySaved,80);
-          }
+        if(p.activePanel){
+          // Restore panel visibility without triggering showPanel's tool defaults.
+          Object.entries(panels).forEach(([name,panel])=>{panel.hidden=name!==p.activePanel});
+          if(p.activePanel==='crop' && typeof startCrop==='function')startCrop();
+          // startCrop temporarily hides the grid while preparing its canvas.
+          if(p.grid)grid={...grid,...p.grid};
+          if(typeof syncGrid==='function')syncGrid();
+          if(typeof drawGrid==='function')drawGrid();
         }
         localStorage.setItem('colorlessImage',image.src);
       }catch(e){console.warn('COLORLESS project restore failed',e)}
