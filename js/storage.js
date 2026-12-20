@@ -3,7 +3,7 @@
   const DB_NAME = 'COLORLESS_DB';
   const DB_VERSION = 1;
   const STORE = 'projects';
-  const MAX_PROJECTS = 12;
+  const MAX_PROJECTS = 100;
 
   function openDB(){
     return new Promise((resolve,reject)=>{
@@ -23,14 +23,21 @@
 
   function request(mode, action){
     return openDB().then(db=>new Promise((resolve,reject)=>{
-      const tx = db.transaction(STORE,mode);
-      const store = tx.objectStore(STORE);
-      let req;
-      try{ req = action(store); }catch(e){ reject(e); db.close(); return; }
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error || new Error('Storage request failed'));
-      tx.oncomplete = () => db.close();
-      tx.onerror = () => reject(tx.error || new Error('Storage transaction failed'));
+      let tx,req,result;
+      const close=()=>{try{db.close()}catch(e){}};
+      try{
+        tx=db.transaction(STORE,mode);
+        req=action(tx.objectStore(STORE));
+      }catch(e){close();reject(e);return}
+      req.onsuccess=()=>{result=req.result};
+      req.onerror=()=>{
+        const error=req.error||new Error('Storage request failed');
+        try{tx.abort()}catch(e){}
+        reject(error);
+      };
+      tx.oncomplete=()=>{close();resolve(result)};
+      tx.onerror=()=>{close();reject(tx.error||new Error('Storage transaction failed'))};
+      tx.onabort=()=>{close();reject(tx.error||new Error('Storage transaction was aborted'))};
     }));
   }
 
@@ -47,11 +54,8 @@
     p.updatedAt = p.updatedAt || Date.now();
     p.createdAt = p.createdAt || p.updatedAt;
     await request('readwrite',store=>store.put(p));
-    const projects = await allProjects();
-    if(projects.length > MAX_PROJECTS){
-      const old = projects.slice(MAX_PROJECTS);
-      await Promise.all(old.map(x=>request('readwrite',store=>store.delete(x.id))));
-    }
+    // Never silently prune a user's older artwork. Projects are removed only
+    // when the user explicitly deletes them from the project library.
     return p;
   }
 

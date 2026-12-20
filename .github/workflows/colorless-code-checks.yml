@@ -1,0 +1,62 @@
+name: COLORLESS code checks
+
+on:
+  pull_request:
+    branches: [colorless-v2, main]
+  push:
+    branches: [colorless-v2, main, "feature/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  javascript-syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript files and inline page scripts
+        run: |
+          set -e
+          for file in js/*.js; do
+            [ -f "$file" ] && node --check "$file"
+          done
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import subprocess
+          import tempfile
+
+          class Scripts(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.inline = []
+                  self.current = None
+              def handle_starttag(self, tag, attrs):
+                  if tag == "script":
+                      attrs = dict(attrs)
+                      self.current = [] if not attrs.get("src") else None
+              def handle_data(self, data):
+                  if self.current is not None:
+                      self.current.append(data)
+              def handle_endtag(self, tag):
+                  if tag == "script" and self.current is not None:
+                      code = "".join(self.current).strip()
+                      if code:
+                          self.inline.append(code)
+                      self.current = None
+
+          for page in ("index.html", "editor.html"):
+              parser = Scripts()
+              parser.feed(Path(page).read_text(encoding="utf-8"))
+              for number, code in enumerate(parser.inline, 1):
+                  with tempfile.NamedTemporaryFile("w", suffix=".js") as tmp:
+                      tmp.write(code)
+                      tmp.flush()
+                      result = subprocess.run(["node", "--check", tmp.name])
+                      if result.returncode:
+                          raise SystemExit(f"JavaScript syntax error in {page}, inline script {number}")
+              print(f"Checked {page}: {len(parser.inline)} inline script(s)")
+          PY
