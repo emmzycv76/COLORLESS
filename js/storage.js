@@ -3,7 +3,7 @@
   const DB_NAME = 'COLORLESS_DB';
   const DB_VERSION = 1;
   const STORE = 'projects';
-  const MAX_PROJECTS = 12;
+  const MAX_PROJECTS = 100;
 
   function openDB(){
     return new Promise((resolve,reject)=>{
@@ -47,11 +47,8 @@
     p.updatedAt = p.updatedAt || Date.now();
     p.createdAt = p.createdAt || p.updatedAt;
     await request('readwrite',store=>store.put(p));
-    const projects = await allProjects();
-    if(projects.length > MAX_PROJECTS){
-      const old = projects.slice(MAX_PROJECTS);
-      await Promise.all(old.map(x=>request('readwrite',store=>store.delete(x.id))));
-    }
+    // Never silently prune a user's older artwork. Projects are removed only
+    // when the user explicitly deletes them from the project library.
     return p;
   }
 
