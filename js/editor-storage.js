@@ -44,8 +44,33 @@
       }
     };
 
+    let historyImagePool=[];
+    function packHistory(items){
+      const refs=new Map();
+      return items.map(item=>{
+        const state=clone(item);
+        const src=state.src||'';
+        let ref=refs.get(src);
+        if(ref===undefined){ref=historyImagePool.length;refs.set(src,ref);historyImagePool.push(src)}
+        delete state.src;
+        state.srcRef=ref;
+        return state;
+      });
+    }
+    function unpackHistory(items,pool){
+      if(!Array.isArray(items))return [];
+      return items.map(item=>{
+        const state=clone(item);
+        const ref=state.srcRef;
+        delete state.srcRef;
+        if(Number.isInteger(ref)&&pool[ref]!==undefined)state.src=pool[ref];
+        return state;
+      }).filter(state=>!!state.src);
+    }
+
     function capture(){
       let palette=[],savedColors=[];
+      historyImagePool=[];
       try{palette=JSON.parse(localStorage.getItem('colorlessPalette')||'[]')}catch(e){}
       try{savedColors=JSON.parse(localStorage.getItem('colorlessSavedColors')||'[]')}catch(e){}
       try{
@@ -58,8 +83,9 @@
         grid:clone(grid),
         crop:clone(crop),
         activePanel,
-        history:clone(history.slice(-15)),
-        future:clone(future.slice(-15)),
+        historyPacked:packHistory(history.slice(-15)),
+        futurePacked:packHistory(future.slice(-15)),
+        historyImages:historyImagePool,
         palette,savedColors
       };
     }
@@ -99,11 +125,16 @@
         if(p.filter!==undefined) image.style.filter=p.filter||'';
         if(p.grid) grid={...grid,...p.grid};
         if(p.crop) crop={...crop,...p.crop,drag:null};
-        if(Array.isArray(p.history)&&p.history.length) history=p.history.slice(-40);
-        if(Array.isArray(p.future)) future=p.future.slice(-40);
-        if(Array.isArray(p.palette)) localStorage.setItem('colorlessPalette',JSON.stringify(p.palette));
+        if(Array.isArray(p.historyPacked)&&p.historyPacked.length){
+          history=unpackHistory(p.historyPacked,p.historyImages||[]).slice(-40);
+          future=unpackHistory(p.futurePacked||[],p.historyImages||[]).slice(-40);
+        }else{
+          if(Array.isArray(p.history)&&p.history.length) history=p.history.slice(-40);
+          if(Array.isArray(p.future)) future=p.future.slice(-40);
+        }
+        if(Array.isArray(p.palette))try{localStorage.setItem('colorlessPalette',JSON.stringify(p.palette))}catch(e){}
         if(Array.isArray(p.savedColors)){
-          localStorage.setItem('colorlessSavedColors',JSON.stringify(p.savedColors));
+          try{localStorage.setItem('colorlessSavedColors',JSON.stringify(p.savedColors))}catch(e){}
           if(typeof renderSaved==='function')renderSaved();
         }
         if(typeof syncGrid==='function')syncGrid();
