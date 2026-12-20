@@ -45,13 +45,13 @@
     };
 
     let historyImagePool=[];
+    let historyImageRefs=new Map();
     function packHistory(items){
-      const refs=new Map();
       return items.map(item=>{
         const state=clone(item);
         const src=state.src||'';
-        let ref=refs.get(src);
-        if(ref===undefined){ref=historyImagePool.length;refs.set(src,ref);historyImagePool.push(src)}
+        let ref=historyImageRefs.get(src);
+        if(ref===undefined){ref=historyImagePool.length;historyImageRefs.set(src,ref);historyImagePool.push(src)}
         delete state.src;
         state.srcRef=ref;
         return state;
@@ -71,6 +71,7 @@
     function capture(){
       let palette=[],savedColors=[];
       historyImagePool=[];
+      historyImageRefs=new Map();
       try{palette=JSON.parse(localStorage.getItem('colorlessPalette')||'[]')}catch(e){}
       try{savedColors=JSON.parse(localStorage.getItem('colorlessSavedColors')||'[]')}catch(e){}
       try{
@@ -166,7 +167,7 @@
         if(e.target.closest && e.target.closest(
           '#undoBtn,#redoBtn,[data-tool="reset"],#cols,#rows,#gridOpacity,#gridColor,'+
           '#numberGrid,#thirdsGrid,#goldenGrid,#hideGrid,#normalView,#grayView,#valueView,'+
-          '#applySimplify,[data-ratio],#centerCrop,#applyCrop,#cancelCrop,#saveColorBtn,#savePaletteBtn'
+          '#applySimplify,[data-tool],[data-ratio],#centerCrop,#applyCrop,#cancelCrop,#saveColorBtn,#savePaletteBtn'
         )) scheduleSave(450);
       },true);
     });
