@@ -133,16 +133,15 @@
       if(!p)return;
       restoring=true;
       try{
-        const waitForImage=()=>new Promise(resolve=>{
+        const waitForImage=(nextSrc)=>new Promise(resolve=>{
           const done=()=>{image.removeEventListener('load',done);image.removeEventListener('error',done);resolve()};
           image.addEventListener('load',done,{once:true});
           image.addEventListener('error',done,{once:true});
+          if(nextSrc)image.src=nextSrc;
+          if(image.complete&&image.naturalWidth)done();
         });
         if(p.src && p.src!==image.src){
-          const ready=waitForImage();
-          image.src=p.src;
-          if(image.complete&&image.naturalWidth)image.dispatchEvent(new Event('load'));
-          await ready;
+          await waitForImage(p.src);
         }else if(!image.complete||!image.naturalWidth){
           await waitForImage();
         }
