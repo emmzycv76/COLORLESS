@@ -44,6 +44,19 @@
       }
     };
 
+    // Keep an in-progress crop selection when switching tools or reopening a project.
+    const baseStartCrop=startCrop;
+    startCrop=function(){
+      const saved=clone(crop);
+      baseStartCrop();
+      const applySaved=()=>{
+        crop={...crop,...saved,active:true,drag:null};
+        if(typeof renderCrop==='function')renderCrop();
+      };
+      if(cropImg && !cropImg.complete)cropImg.addEventListener('load',applySaved,{once:true});
+      else setTimeout(applySaved,80);
+    };
+
     let historyImagePool=[];
     let historyImageRefs=new Map();
     function packHistory(items){
